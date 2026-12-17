@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PressCraft AI - Newspaper Studio</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --purple: #a855f7; --gold: #f59e0b; --green: #10b981; --red: #ef4444; --text: #f8fafc; --muted: #94a3b8; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 60px; }
+    header { background: var(--card); padding: 14px 16px; text-align: center; border-bottom: 1px solid #334155; position: sticky; top: 0; z-index: 10; }
+    header h1 { margin: 0; font-size: 16px; color: var(--accent); letter-spacing: 0.5px; }
+    .container { max-width: 760px; margin: auto; padding: 14px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 14px; border: 1px solid #334155; }
+    .ai-card { border: 1.5px solid var(--purple); background: linear-gradient(145deg, #1e293b, #17153b); }
+    .card h3 { margin: 0 0 10px 0; font-size: 14px; color: #e2e8f0; text-transform: uppercase; letter-spacing: 0.5px; display: flex; justify-content: space-between; align-items: center; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 8px; }
+    input[type="text"], input[type="password"], input[type="number"], textarea, select {
+      width: 100%; padding: 9px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: white; font-size: 13px;
+    }
+    textarea { resize: vertical; min-height: 70px; line-height: 1.35; }
+    input[type="color"] { width: 100%; height: 38px; border: none; border-radius: 8px; background: #0f172a; padding: 2px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    button {
+      padding: 11px; border: none; border-radius: 8px; font-weight: 700; font-size: 13px;
+      cursor: pointer; color: white; background: var(--accent); width: 100%; margin-top: 10px;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-purple { background: var(--purple); }
+    .btn-gold { background: var(--gold); color: #000; }
+    .btn-green { background: var(--green); }
+    .btn-red { background: var(--red); }
+    .btn-sm { width: auto; padding: 5px 10px; margin: 0; font-size: 11px; }
+    .article-box {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 10px;
+    }
+    .article-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .article-tag { font-size: 12px; font-weight: 800; color: var(--gold); }
+    .photo-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    .photo-row input[type="file"] { flex: 1; font-size: 12px; color: var(--muted); }
+    .thumb-preview { width: 42px; height: 42px; border-radius: 6px; object-fit: cover; border: 1px solid #475569; }
+    canvas {
+      width: 100%; height: auto; border-radius: 8px; border: 2px solid #475569;
+      background: #f4efe6; display: block; margin-top: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .badge { font-size: 11px; color: var(--muted); text-align: center; margin-top: 6px; }
+    .save-status { font-size: 11px; color: var(--green); font-weight: 600; }
+    .ai-status { font-size: 12px; color: #d8b4fe; margin-top: 8px; font-weight: 600; text-align: center; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📰 PRESSCRAFT AI — NEWSPAPER STUDIO (1024×1536)</h1>
+</header>
+
+<div class="container">
+
+  <!-- GEMINI AI AUTO-JOURNALIST -->
+  <div class="card ai-card">
+    <h3>
+      <span>✨ Gemini AI Auto-Journalist</span>
+      <span style="font-size:11px; color:#c084fc;">3.5 Flash-Lite Vision</span>
+    </h3>
+    <div class="grid-2">
+      <div>
+        <label>Gemini API Key (Saved in Memory)</label>
+        <input type="password" id="geminiKey" placeholder="Paste AIzaSy... key here" oninput="saveApiKey()">
+      </div>
+      <div>
+        <label>Writing Style / Beat</label>
+        <select id="aiTone">
+          <option value="esports and gaming tournament journalism">Esports / Gaming News</option>
+          <option value="breaking mainstream newspaper journalism">General Breaking News</option>
+          <option value="sports and championship journalism">Sports Journalism</option>
+          <option value="tech and social media viral news">Tech & Viral Trends</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Select Social Media Screenshots / Photos (4 to 10 images at once)</label>
+    <input type="file" id="batchSocialPhotos" accept="image/*" multiple>
+
+    <button class="btn-purple" id="aiGenerateBtn" onclick="generateNewsFromImages()">
+      ✨ Analyze All Images & Auto-Write Newspaper
+    </button>
+    <div class="ai-status" id="aiStatus">Upload 4–10 screenshots above and tap generate to auto-fill all articles & photos.</div>
+  </div>
+
+  <!-- 1. MASTHEAD & EDITION -->
+  <div class="card">
+    <h3>
+      <span>1. Masthead & Edition</span>
+      <span class="save-status" id="saveStatus">💾 Auto-Saved</span>
+    </h3>
+    <div class="grid-2">
+      <div>
+        <label>Newspaper Title</label>
+        <input type="text" id="masthead" oninput="handleInput()">
+      </div>
+      <div>
+        <label>Date / Edition Line</label>
+        <input type="text" id="subHeader" oninput="handleInput()">
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. NEWSPAPER ARTICLES -->
+  <div class="card">
+    <h3>
+      <span>2. Newspaper Articles (<span id="artCount">4</span>)</span>
+      <button class="btn-sm" onclick="addArticle()">+ Add Article</button>
+    </h3>
+    <div id="articlesContainer"></div>
+  </div>
+
+  <!-- 3. ALIGNMENT, FONT SIZE & COLORS -->
+  <div class="card">
+    <h3>3. Alignment, Font Size & Colors</h3>
+    <div class="grid-3">
+      <div>
+        <label>Font Style</label>
+        <select id="fontFamily" onchange="handleInput()">
+          <option value="Georgia, 'Times New Roman', serif">Classic Serif</option>
+          <option value="'Courier New', monospace">Typewriter Press</option>
+          <option value="Arial, Helvetica, sans-serif">Modern Sans</option>
+        </select>
+      </div>
+      <div>
+        <label>Text Alignment</label>
+        <select id="textAlign" onchange="handleInput()">
+          <option value="justify">Smart Justify (No Gaps)</option>
+          <option value="left">Left Align</option>
+          <option value="center">Center Align</option>
+        </select>
+      </div>
+      <div>
+        <label>Grid Columns</label>
+        <select id="gridCols" onchange="handleInput()">
+          <option value="auto">Auto (2 or 3 Cols)</option>
+          <option value="2">2 Columns</option>
+          <option value="3">3 Columns</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div>
+        <label>Headline Scale (%)</label>
+        <input type="number" id="headScale" min="60" max="140" oninput="handleInput()">
+      </div>
+      <div>
+        <label>Body Font Size (px)</label>
+        <input type="number" id="bodySize" min="12" max="32" oninput="handleInput()">
+      </div>
+      <div>
+        <label>Photo Style</label>
+        <select id="photoFilter" onchange="handleInput()">
+          <option value="color">Full Color</option>
+          <option value="grayscale">Vintage B&W</option>
+          <option value="sepia">Aged Sepia</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div>
+        <label>Headline Color</label>
+        <input type="color" id="headColor" oninput="handleInput()">
+      </div>
+      <div>
+        <label>Body Text Color</label>
+        <input type="color" id="bodyColor" oninput="handleInput()">
+      </div>
+      <div>
+        <label>Paper Theme</label>
+        <select id="paperTheme" onchange="handleInput()">
+          <option value="#f4efe6">Classic Newsprint</option>
+          <option value="#e8dec8">Aged Vintage</option>
+          <option value="#ffffff">Crisp White</option>
+          <option value="#18181b">Dark Edition</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-red" onclick="resetNewspaper()">🔄 Reset All News & Settings</button>
+  </div>
+
+  <!-- 4. FINAL NEWSPAPER -->
+  <div class="card">
+    <h3>4. Final Newspaper (1024 × 1536)</h3>
+    <canvas id="newsCanvas" width="1024" height="1536"></canvas>
+    <div class="badge">Balanced Multi-Column Flow • Smart Word Spacing • 1024 × 1536 px</div>
+    <div class="grid-2">
+      <button class="btn-gold" onclick="downloadPNG()">⬇ Download 1024×1536 PNG</button>
+      <button class="btn-green" onclick="sharePNG()">📤 Share Newspaper</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const STORAGE_KEY = 'presscraft_newspaper_memory_v1';
+  const API_KEY_STORAGE = 'presscraft_gemini_api_key';
+
+  const DEFAULT_DATA = {
+    masthead: "THE DAILY CHRONICLE",
+    subHeader: "VOL. CXXIV • NO. 42 • SPECIAL EDITION",
+    fontFamily: "Georgia, 'Times New Roman', serif",
+    textAlign: "justify",
+    gridCols: "auto",
+    headScale: 100,
+    bodySize: 19,
+    photoFilter: "color",
+    headColor: "#111111",
+    bodyColor: "#1f2937",
+    paperTheme: "#f4efe6",
+    articles: [
+      {
+        id: "art_1",
+        title: "MAJOR BREAKTHROUGH CAPTURES GLOBAL ATTENTION",
+        body: "In a landmark development announced earlier today, officials confirmed that preparations had been underway for months. Observers noted widespread enthusiasm across the region as new details emerged.",
+        caption: "Exclusive report from the scene earlier today.",
+        photo: null
+      },
+      {
+        id: "art_2",
+        title: "LOCAL MARKETS SEE SURGE IN ACTIVITY",
+        body: "Traders and analysts reported strong momentum throughout the morning session, driven by renewed investor confidence and expanding regional partnerships.",
+        caption: "",
+        photo: null
+      },
+      {
+        id: "art_3",
+        title: "NEW INFRASTRUCTURE INITIATIVE LAUNCHED",
+        body: "City planners unveiled a comprehensive blueprint aimed at modernizing transit corridors and upgrading public facilities over the coming quarter.",
+        caption: "",
+        photo: null
+      },
+      {
+        id: "art_4",
+        title: "CHAMPIONSHIP FINALS SET FOR THIS WEEKEND",
+        body: "Top contenders completed their final training sessions ahead of Sunday's decisive showdown, promising an unforgettable contest for spectators.",
+        caption: "",
+        photo: null
+      }
+    ]
+  };
+
+  let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(JSON.stringify(DEFAULT_DATA));
+  const imageCache = {};
+
+  document.getElementById('geminiKey').value = localStorage.getItem(API_KEY_STORAGE) || '';
+
+  function saveApiKey() {
+    localStorage.setItem(API_KEY_STORAGE, document.getElementById('geminiKey').value.trim());
+  }
+
+  function compressFileToDataUrl(file, maxDim) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(maxDim / img.width, maxDim / img.height, 1);
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = img.width * scale;
+          tempCanvas.height = img.height * scale;
+          tempCanvas.getContext('2d').drawImage(img, 0, 0, tempCanvas.width, tempCanvas.height);
+          resolve(tempCanvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function analyzeSingleImageWithGemini(apiKey, base64DataUrl, isLead, tone) {
+    const base64Data = base64DataUrl.split(',')[1];
+    const wordTarget = isLead ? "45 to 60 words" : "35 to 50 words";
+    const prompt = `You are a professional editor specializing in ${tone}. Analyze this social media post/screenshot and extract all key details (names, dates, prize pools, handles, scores, events). Write a punchy newspaper headline (max 10 words) and a crisp newspaper article body (${wordTarget}).
+Respond strictly in valid JSON with keys "headline", "body", and "caption" (a 6-10 word photo caption). Do not use markdown code fences.`;
+
+    const models = [
+      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash-lite',
+      'gemini-3-flash-preview'
+    ];
+
+    let lastError = 'All models busy';
+    for (let m = 0; m < models.length; m++) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[m]}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { inline_data: { mime_type: "image/jpeg", data: base64Data } },
+                { text: prompt }
+              ]
+            }],
+            generationConfig: { response_mime_type: "application/json" }
+          })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const cleaned = rawText.replace(/```json|```/g, '').trim();
+          return JSON.parse(cleaned);
+        }
+
+        const errData = await res.json().catch(() => ({}));
+        lastError = errData.error?.message || `HTTP ${res.status}`;
+        if (res.status === 503 || res.status === 429) {
+          await new Promise(r => setTimeout(r, 1500));
+        } else {
+          break;
+        }
+      }
+    }
+    throw new Error(lastError);
+  }
+
+  async function generateNewsFromImages() {
+    const apiKey = document.getElementById('geminiKey').value.trim();
+    const fileInput = document.getElementById('batchSocialPhotos');
+    const files = Array.from(fileInput.files || []).slice(0, 10);
+    const statusEl = document.getElementById('aiStatus');
+    const btn = document.getElementById('aiGenerateBtn');
+
+    if (!apiKey) {
+      alert('Paste your Gemini API key first (from aistudio.google.com).');
+      return;
+    }
+    if (files.length === 0) {
+      alert('Select 4 to 10 social media screenshots/images first.');
+      return;
+    }
+
+    btn.disabled = true;
+    const tone = document.getElementById('aiTone').value;
+    const newArticles = [];
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        statusEl.innerText = `⏳ Analyzing image ${i + 1} of ${files.length} with Gemini AI...`;
+        const maxDim = i === 0 ? 750 : 480;
+        const compressedUrl = await compressFileToDataUrl(files[i], maxDim);
+
+        const aiResult = await analyzeSingleImageWithGemini(apiKey, compressedUrl, i === 0, tone);
+
+        newArticles.push({
+          id: 'art_' + Date.now() + '_' + i,
+          title: (aiResult.headline || `BREAKING UPDATE #${i + 1}`).toUpperCase(),
+          body: aiResult.body || 'Details extracted from social media coverage.',
+          caption: i === 0 ? (aiResult.caption || 'Featured coverage.') : '',
+          photo: compressedUrl
+        });
+      }
+
+      // Clear old image cache & update state
+      Object.keys(imageCache).forEach(k => delete imageCache[k]);
+      state.articles = newArticles;
+      preloadImages();
+      saveState();
+      renderArticleInputs();
+      renderPaper();
+
+      statusEl.innerText = `✅ Done! Generated ${newArticles.length} articles & photos. Scroll down to review or download!`;
+      fileInput.value = '';
+    } catch (err) {
+      console.error(err);
+      statusEl.innerText = `❌ Error: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function preloadImages() {
+    state.articles.forEach(art => {
+      if (art.photo && (!imageCache[art.id] || imageCache[art.id].src !== art.photo)) {
+        const img = new Image();
+        img.onload = () => renderPaper();
+        img.src = art.photo;
+        imageCache[art.id] = img;
+      } else if (!art.photo) {
+        delete imageCache[art.id];
+      }
+    });
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const badge = document.getElementById('saveStatus');
+      badge.innerText = '💾 Saved to Memory';
+      badge.style.color = '#10b981';
+    } catch (e) {
+      const badge = document.getElementById('saveStatus');
+      badge.innerText = '⚠️ Storage Full (Use fewer/smaller photos)';
+      badge.style.color = '#ef4444';
+    }
+  }
+
+  function applyStateToControls() {
+    document.getElementById('masthead').value = state.masthead;
+    document.getElementById('subHeader').value = state.subHeader;
+    document.getElementById('fontFamily').value = state.fontFamily;
+    document.getElementById('textAlign').value = state.textAlign;
+    document.getElementById('gridCols').value = state.gridCols;
+    document.getElementById('headScale').value = state.headScale;
+    document.getElementById('bodySize').value = state.bodySize;
+    document.getElementById('photoFilter').value = state.photoFilter;
+    document.getElementById('headColor').value = state.headColor;
+    document.getElementById('bodyColor').value = state.bodyColor;
+    document.getElementById('paperTheme').value = state.paperTheme;
+  }
+
+  function handleInput() {
+    state.masthead = document.getElementById('masthead').value;
+    state.subHeader = document.getElementById('subHeader').value;
+    state.fontFamily = document.getElementById('fontFamily').value;
+    state.textAlign = document.getElementById('textAlign').value;
+    state.gridCols = document.getElementById('gridCols').value;
+    state.headScale = parseFloat(document.getElementById('headScale').value) || 100;
+    state.bodySize = parseInt(document.getElementById('bodySize').value) || 19;
+    state.photoFilter = document.getElementById('photoFilter').value;
+    state.headColor = document.getElementById('headColor').value;
+    state.bodyColor = document.getElementById('bodyColor').value;
+    state.paperTheme = document.getElementById('paperTheme').value;
+    saveState();
+    renderPaper();
+  }
+
+  function renderArticleInputs() {
+    document.getElementById('artCount').innerText = state.articles.length;
+    const container = document.getElementById('articlesContainer');
+    container.innerHTML = state.articles.map((art, idx) => `
+      <div class="article-box">
+        <div class="article-header">
+          <span class="article-tag">${idx === 0 ? '★ ARTICLE #1 (LEAD STORY)' : 'ARTICLE #' + (idx + 1)}</span>
+          ${state.articles.length > 1 ? `<button class="btn-red btn-sm" onclick="removeArticle(${idx})">Remove</button>` : ''}
+        </div>
+        <input type="text" placeholder="Headline..." value="${art.title.replace(/"/g, '&quot;')}" oninput="updateArticle(${idx}, 'title', this.value)">
+        <textarea style="margin-top:6px;" placeholder="Article text..." oninput="updateArticle(${idx}, 'body', this.value)">${art.body}</textarea>
+        
+        <div class="photo-row">
+          <input type="file" accept="image/*" onchange="uploadArticlePhoto(${idx}, event)">
+          ${art.photo ? `<img src="${art.photo}" class="thumb-preview"><button class="btn-red btn-sm" onclick="clearArticlePhoto(${idx})">✕ Pic</button>` : ''}
+        </div>
+        ${idx === 0 ? `<input type="text" style="margin-top:6px;" placeholder="Lead photo caption..." value="${(art.caption || '').replace(/"/g, '&quot;')}" oninput="updateArticle(${idx}, 'caption', this.value)">` : ''}
+      </div>
+    `).join('');
+  }
+
+  function addArticle() {
+    if (state.articles.length >= 10) return alert('Maximum 10 articles per 1024×1536 page.');
+    state.articles.push({
+      id: 'art_' + Date.now(),
+      title: `HEADLINE FOR STORY #${state.articles.length + 1}`,
+      body: "Enter your news report details here. You can also attach a photo for this article.",
+      caption: "",
+      photo: null
+    });
+    saveState();
+    renderArticleInputs();
+    renderPaper();
+  }
+
+  function removeArticle(idx) {
+    const removed = state.articles.splice(idx, 1)[0];
+    if (removed) delete imageCache[removed.id];
+    saveState();
+    renderArticleInputs();
+    renderPaper();
+  }
+
+  function updateArticle(idx, field, val) {
+    state.articles[idx][field] = val;
+    saveState();
+    renderPaper();
+  }
+
+  async function uploadArticlePhoto(idx, event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const maxDim = idx === 0 ? 750 : 480;
+    const compressedDataUrl = await compressFileToDataUrl(file, maxDim);
+    state.articles[idx].photo = compressedDataUrl;
+    preloadImages();
+    saveState();
+    renderArticleInputs();
+    renderPaper();
+  }
+
+  function clearArticlePhoto(idx) {
+    state.articles[idx].photo = null;
+    delete imageCache[state.articles[idx].id];
+    saveState();
+    renderArticleInputs();
+    renderPaper();
+  }
+
+  function resetNewspaper() {
+    if (!confirm('Reset all entered articles, photos, and settings back to default?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    Object.keys(imageCache).forEach(k => delete imageCache[k]);
+    applyStateToControls();
+    renderArticleInputs();
+    renderPaper();
+  }
+
+  function wrapLines(ctx, text, maxWidth) {
+    const paragraphs = text.split('\n');
+    const allLines = [];
+    paragraphs.forEach((p) => {
+      const words = p.trim().split(/\s+/);
+      if (!words[0]) return;
+      let currentLine = words[0];
+      for (let i = 1; i < words.length; i++) {
+        const testLine = currentLine + ' ' + words[i];
+        if (ctx.measureText(testLine).width <= maxWidth) {
+          currentLine = testLine;
+        } else {
+          allLines.push({ text: currentLine, isLast: false });
+          currentLine = words[i];
+        }
+      }
+      allLines.push({ text: currentLine, isLast: true });
+    });
+    return allLines;
+  }
+
+  function drawAlignedLine(ctx, lineObj, x, y, maxWidth, align) {
+    const str = lineObj.text;
+    if (!str) return;
+    if (align === 'center') {
+      ctx.textAlign = 'center';
+      ctx.fillText(str, x + maxWidth / 2, y);
+    } else if (align === 'justify' && !lineObj.isLast && str.includes(' ')) {
+      const words = str.split(' ');
+      const wordsWidth = words.reduce((acc, w) => acc + ctx.measureText(w).width, 0);
+      const normalSpace = ctx.measureText(' ').width;
+      const calcSpace = (maxWidth - wordsWidth) / (words.length - 1);
+
+      if (calcSpace > normalSpace * 2.8) {
+        ctx.textAlign = 'left';
+        ctx.fillText(str, x, y);
+        return;
+      }
+
+      ctx.textAlign = 'left';
+      let cursorX = x;
+      words.forEach((w) => {
+        ctx.fillText(w, cursorX, y);
+        cursorX += ctx.measureText(w).width + calcSpace;
+      });
+    } else {
+      ctx.textAlign = 'left';
+      ctx.fillText(str, x, y);
+    }
+  }
+
+  function drawPhotoBox(ctx, img, x, y, w, h, borderColor, isDark, placeholderText) {
+    ctx.save();
+    ctx.fillStyle = isDark ? '#27272a' : '#dcd5c7';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      if (state.photoFilter === 'grayscale') ctx.filter = 'grayscale(100%) contrast(115%)';
+      else if (state.photoFilter === 'sepia') ctx.filter = 'sepia(80%) contrast(110%)';
+      else ctx.filter = 'none';
+
+      const scale = Math.max(w / img.width, h / img.height);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.drawImage(img, x + (w - drawW) / 2, y + (h - drawH) / 2, drawW, drawH);
+    } else if (placeholderText) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(placeholderText, x + w / 2, y + h / 2);
+    }
+    ctx.restore();
+  }
+
+  function renderPaper() {
+    const canvas = document.getElementById('newsCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = 1024, H = 1536;
+    const margin = 46;
+    const innerW = W - margin * 2;
+    const bottomLimit = H - 42;
+
+    const bg = state.paperTheme;
+    const isDark = bg === '#18181b';
+    const fontFam = state.fontFamily;
+    const headColor = isDark ? '#f8fafc' : state.headColor;
+    const bodyColor = isDark ? '#e2e8f0' : state.bodyColor;
+    const borderColor = isDark ? '#64748b' : '#1e293b';
+    const align = state.textAlign;
+    const scalePct = state.headScale / 100;
+
+    let baseBodySize = state.bodySize;
+    if (state.articles.length >= 8) baseBodySize = Math.min(baseBodySize, 15);
+    else if (state.articles.length >= 6) baseBodySize = Math.min(baseBodySize, 17);
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.025)';
+    for (let i = 0; i < 6000; i++) {
+      ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+    }
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(26, 26, W - 52, H - 52);
+
+    let y = 88;
+
+    ctx.fillStyle = headColor;
+    ctx.font = `900 58px ${fontFam}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(state.masthead.toUpperCase(), W / 2, y, innerW);
+    y += 16;
+
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(margin, y); ctx.lineTo(W - margin, y); ctx.stroke();
+    y += 22;
+
+    ctx.font = `bold 15px ${fontFam}`;
+    ctx.fillStyle = bodyColor;
+    ctx.fillText(state.subHeader.toUpperCase(), W / 2, y, innerW);
+    y += 11;
+
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(margin, y); ctx.lineTo(W - margin, y); ctx.stroke();
+    y += 30;
+
+    const lead = state.articles[0];
+    if (lead) {
+      const leadHeadSize = Math.round(35 * scalePct);
+      ctx.fillStyle = headColor;
+      ctx.font = `900 ${leadHeadSize}px ${fontFam}`;
+      const leadHeadLines = wrapLines(ctx, lead.title.toUpperCase(), innerW);
+      leadHeadLines.forEach(l => {
+        ctx.textAlign = 'left';
+        ctx.fillText(l.text, margin, y);
+        y += leadHeadSize * 1.1;
+      });
+      y += 4;
+
+      const photoW = 485;
+      const photoH = state.articles.length >= 7 ? 255 : 295;
+      const textColX = margin + photoW + 22;
+      const textColW = innerW - photoW - 22;
+
+      drawPhotoBox(ctx, imageCache[lead.id], margin, y, photoW, photoH, borderColor, isDark, '[ ARTICLE #1 PHOTO ]');
+
+      ctx.font = `${baseBodySize}px ${fontFam}`;
+      ctx.fillStyle = bodyColor;
+      const leadLines = wrapLines(ctx, lead.body, textColW);
+      let leadTextY = y + baseBodySize;
+      const leadLineH = baseBodySize * 1.32;
+      for (let i = 0; i < leadLines.length; i++) {
+        if (leadTextY > y + photoH + 14) break;
+        drawAlignedLine(ctx, leadLines[i], textColX, leadTextY, textColW, align);
+        leadTextY += leadLineH;
+      }
+
+      if (lead.caption && lead.caption.trim()) {
+        ctx.font = `italic 15px ${fontFam}`;
+        ctx.fillStyle = bodyColor;
+        ctx.textAlign = 'left';
+        ctx.fillText(lead.caption, margin, y + photoH + 18, photoW);
+        y += photoH + 30;
+      } else {
+        y += photoH + 16;
+      }
+
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(margin, y); ctx.lineTo(W - margin, y); ctx.stroke();
+      y += 22;
+    }
+
+    const secondary = state.articles.slice(1);
+    if (secondary.length === 0) return;
+
+    const cols = state.gridCols === 'auto' ? (secondary.length >= 4 ? 3 : 2) : parseInt(state.gridCols);
+    const colGap = 26;
+    const colW = (innerW - colGap * (cols - 1)) / cols;
+    const subHeadSize = Math.max(17, Math.round((cols === 3 ? 21 : 25) * scalePct));
+    const subBodySize = Math.max(13, cols === 3 ? baseBodySize - 1 : baseBodySize);
+    const subLineH = subBodySize * 1.3;
+
+    const measured = secondary.map(art => {
+      ctx.font = `900 ${subHeadSize}px ${fontFam}`;
+      const hLines = wrapLines(ctx, art.title.toUpperCase(), colW);
+      const artImg = imageCache[art.id];
+      const imgH = artImg ? (cols === 3 ? 130 : 175) : 0;
+
+      ctx.font = `${subBodySize}px ${fontFam}`;
+      const bLines = wrapLines(ctx, art.body, colW);
+
+      const totalH = (hLines.length * subHeadSize * 1.12) +
+                     (imgH ? imgH + 12 : 4) +
+                     (bLines.length * subLineH) + 22;
+      return { art, hLines, artImg, imgH, bLines, totalH };
+    });
+
+    const colBuckets = Array.from({ length: cols }, () => ({ items: [], height: 0 }));
+    measured.forEach(item => {
+      let shortest = colBuckets[0];
+      for (let c = 1; c < cols; c++) {
+        if (colBuckets[c].height < shortest.height) shortest = colBuckets[c];
+      }
+      shortest.items.push(item);
+      shortest.height += item.totalH;
+    });
+
+    for (let c = 1; c < cols; c++) {
+      const divX = margin + c * (colW + colGap) - colGap / 2;
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(divX, y - 6);
+      ctx.lineTo(divX, bottomLimit);
+      ctx.stroke();
+    }
+
+    colBuckets.forEach((bucket, cIdx) => {
+      const colX = margin + cIdx * (colW + colGap);
+      let curY = y;
+
+      bucket.items.forEach((item, itemIdx) => {
+        if (curY > bottomLimit - 30) return;
+
+        if (itemIdx > 0) {
+          ctx.strokeStyle = borderColor;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(colX, curY - 10);
+          ctx.lineTo(colX + colW, curY - 10);
+          ctx.stroke();
+          curY += 8;
+        }
+
+        curY += subHeadSize * 0.85;
+        ctx.fillStyle = headColor;
+        ctx.font = `900 ${subHeadSize}px ${fontFam}`;
+        item.hLines.forEach(hl => {
+          if (curY < bottomLimit - 10) {
+            ctx.textAlign = 'left';
+            ctx.fillText(hl.text, colX, curY);
+            curY += subHeadSize * 1.12;
+          }
+        });
+
+        if (item.artImg && curY + item.imgH < bottomLimit - 20) {
+          drawPhotoBox(ctx, item.artImg, colX, curY - subHeadSize * 0.35, colW, item.imgH, borderColor, isDark, '');
+          curY += item.imgH + 12;
+        } else {
+          curY += 4;
+        }
+
+        ctx.fillStyle = bodyColor;
+        ctx.font = `${subBodySize}px ${fontFam}`;
+        for (let i = 0; i < item.bLines.length; i++) {
+          if (curY > bottomLimit - 4) break;
+          drawAlignedLine(ctx, item.bLines[i], colX, curY, colW, align);
+          curY += subLineH;
+        }
+
+        curY += 18;
+      });
+    });
+  }
+
+  function downloadPNG() {
+    const canvas = document.getElementById('newsCanvas');
+    const link = document.createElement('a');
+    link.download = `Newspaper_${state.articles.length}_Articles_1024x1536.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
+  async function sharePNG() {
+    const canvas = document.getElementById('newsCanvas');
+    canvas.toBlob(async (blob) => {
+      const file = new File([blob], 'Newspaper_1024x1536.png', { type: 'image/png' });
+      if (navigator.share && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: state.masthead });
+      } else {
+        downloadPNG();
+      }
+    });
+  }
+
+  applyStateToControls();
+  preloadImages();
+  renderArticleInputs();
+  renderPaper();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+</script>
+</body>
+</html>
